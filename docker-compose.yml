@@ -1,0 +1,25 @@
+version: "3.8"
+
+services:
+  sentinel-dfir:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sentinel-dfir
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - SENTINEL_HOST=0.0.0.0
+      - SENTINEL_PORT=8000
+      - SENTINEL_LOG_LEVEL=INFO
+    volumes:
+      - ./data:/app/data:rw
+      - ./rules:/app/rules:ro
+      - ./tools:/app/tools:ro
+    # No outbound network from analysis workers by default (SENTINEL_ALLOW_SYMBOL_FETCH=0).
+    # Groq is optional; set GROQ_API_KEY in .env to enable AI reasoning.
+    cpus: "4"
+    mem_limit: "8g"

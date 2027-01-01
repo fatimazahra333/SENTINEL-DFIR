@@ -1,0 +1,47 @@
+# SENTINEL DFIR - .gitignore
+# Do not commit secrets, runtime data, caches, or local builds.
+
+# Environment configuration (contains secrets like GROQ_API_KEY)
+.env
+
+# Runtime data directory (evidence, DB, reports, extracted artifacts, symbols)
+data/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.tox/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+dist/
+build/
+*.egg-info/
+*.egg
+
+# Logs
+*.log
+logs/
+
+# Temporary test artifacts
+/tmp/
+temp/

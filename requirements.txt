@@ -1,0 +1,31 @@
+# SENTINEL DFIR runtime dependencies
+fastapi>=0.115
+uvicorn>=0.30
+python-multipart>=0.0.9
+pydantic>=2.8
+requests>=2.31
+python-dotenv>=1.0
+jinja2>=3.1
+fpdf2>=2.7
+
+# Forensic engines / parsers
+pytsk3>=20261210          # disk images (raw/DD/E01 if libewf available)
+dissect.evidence>=3.13    # pure-Python E01/EWF fallback
+volatility3>=2.26         # memory forensics (provides `vol`)
+scapy>=2.6                # PCAP/PCAPNG parsing + HTTP/TCP reassembly
+pefile>=2024.8.26         # PE metadata / imports
+regipy>=6.0               # offline Windows registry hive parsing
+psutil>=6.0               # resource metrics
+
+# Optional: yara-python may need a C compiler on new Python versions.
+# SENTINEL automatically uses the standalone `yara64` binary instead.
+# yara-python>=4.5
+
+# Testing
+pytest>=8.0
+pytest-asyncio>=0.24
+httpx>=0.27
+
+# Standalone tools (not pip packages) are auto-detected from tools/bin or PATH:
+#   yara64 / yara, capa, floss (FLOSS), tshark, zeek, suricata, log2timeline.py
+# Run scripts/install_tools.ps1 to download the optional Windows binaries.

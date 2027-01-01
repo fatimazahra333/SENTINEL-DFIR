@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SENTINEL DFIR — Multi-Agent DFIR Platform</title>
+<style>
+  :root{
+    --bg:#0b1120; --panel:#111a2e; --panel2:#16213a; --line:#22304d; --text:#e2e8f0; --muted:#94a3b8;
+    --accent:#14b8a6; --accent2:#38bdf8; --high:#ef4444; --medium:#f59e0b; --low:#38bdf8; --info:#64748b;
+    --ok:#22c55e; --ai:#a78bfa;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:13px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text)}
+  header{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid var(--line);background:#0d1526;position:sticky;top:0;z-index:10}
+  header h1{font-size:16px;margin:0;letter-spacing:.5px}
+  header h1 span{color:var(--accent)}
+  header .sub{color:var(--muted);font-size:12px}
+  header .spacer{flex:1}
+  .badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);white-space:nowrap}
+  .badge.ok{color:#bbf7d0;border-color:#166534;background:#052e16}
+  .badge.warn{color:#fde68a;border-color:#92400e;background:#451a03}
+  .badge.bad{color:#fecaca;border-color:#991b1b;background:#450a0a}
+  .badge.run{color:#a5f3fc;border-color:#155e75;background:#083344}
+  .badge.ai{color:#ddd6fe;border-color:#5b21b6;background:#2e1065}
+  .sev{padding:1px 7px;border-radius:4px;font-size:11px;font-weight:600;text-transform:uppercase}
+  .sev.high{background:#450a0a;color:#fca5a5} .sev.medium{background:#451a03;color:#fcd34d}
+  .sev.low{background:#082f49;color:#7dd3fc} .sev.info{background:#1e293b;color:#94a3b8}
+  .layout{display:grid;grid-template-columns:270px 1fr;min-height:calc(100vh - 46px)}
+  aside{border-right:1px solid var(--line);padding:12px;background:#0d1526;overflow:auto}
+  main{padding:14px 16px;overflow:auto}
+  h2{font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:14px 0 8px}
+  h2:first-child{margin-top:0}
+  input,select,textarea,button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+  input:focus,select:focus,textarea:focus{outline:1px solid var(--accent)}
+  button{cursor:pointer;background:#1e293b}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#042f2e;font-weight:600}
+  button.danger{background:#7f1d1d;border-color:#991b1b;color:#fecaca}
+  button.small{padding:3px 8px;font-size:12px}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .stack{display:flex;flex-direction:column;gap:6px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:10px}
+  .inv-item{padding:8px;border:1px solid var(--line);border-radius:6px;margin-bottom:6px;cursor:pointer;background:var(--panel)}
+  .inv-item:hover{border-color:var(--accent)}
+  .inv-item.active{border-color:var(--accent);background:#0f2a2a}
+  .inv-item .t{font-weight:600;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .inv-item .m{color:var(--muted);font-size:11px;margin-top:2px}
+  .agents{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  @media(max-width:1100px){.agents{grid-template-columns:repeat(2,1fr)} .layout{grid-template-columns:1fr} aside{border-right:none;border-bottom:1px solid var(--line)}}
+  .agent{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px}
+  .agent .name{font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:6px}
+  .agent .meta{color:var(--muted);font-size:11.5px;margin-top:4px;min-height:32px}
+  .bar{height:4px;background:#1e293b;border-radius:2px;overflow:hidden;margin-top:6px}
+  .bar > i{display:block;height:100%;background:var(--accent2);width:0;transition:width .3s}
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:10px;flex-wrap:wrap}
+  .tabs button{border:none;border-bottom:2px solid transparent;background:transparent;border-radius:0;padding:7px 10px;color:var(--muted)}
+  .tabs button.active{color:var(--text);border-bottom-color:var(--accent)}
+  .tabs .count{font-size:10.5px;color:var(--muted);margin-left:4px}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;padding:5px 7px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.4px;position:sticky;top:0;background:var(--panel)}
+  tr.clickable{cursor:pointer} tr.clickable:hover td{background:#15223b}
+  td.mono,.mono{font-family:Consolas,"Courier New",monospace;font-size:11px;word-break:break-all}
+  .muted{color:var(--muted)} .small{font-size:11.5px}
+  .feed{max-height:230px;overflow:auto;font-family:Consolas,monospace;font-size:11px;background:#080d18;border:1px solid var(--line);border-radius:6px;padding:8px}
+  .feed div{padding:1px 0;white-space:pre-wrap;word-break:break-word}
+  .ev-MALWARE_CANDIDATE{color:#fbbf24}.ev-MALWARE_ANALYSIS_STARTED{color:#c4b5fd}.ev-MALWARE_ANALYSIS_COMPLETED{color:#86efac}
+  .ev-FINDING_DISCOVERED{color:#7dd3fc}.ev-AGENT_FAILED{color:#f87171}.ev-AGENT_COMPLETED{color:#86efac}.ev-CORRELATION_UPDATED{color:#5eead4}
+  .ai-note{color:#c4b5fd;font-size:11.5px;margin-bottom:8px}
+  .empty{color:var(--muted);padding:18px;text-align:center;border:1px dashed var(--line);border-radius:8px}
+  .detail{background:#0d1526;border:1px solid var(--accent);border-radius:8px;padding:10px;margin:10px 0}
+  .detail pre{white-space:pre-wrap;word-break:break-word;font-size:11px;max-height:340px;overflow:auto;background:#080d18;padding:8px;border-radius:6px}
+  .kv{display:grid;grid-template-columns:150px 1fr;gap:3px 10px;font-size:12px}
+  .kv .k{color:var(--muted)}
+  .toast{position:fixed;right:14px;bottom:14px;background:#1e293b;border:1px solid var(--accent);padding:8px 12px;border-radius:6px;display:none;z-index:50;max-width:420px}
+  .hidden{display:none!important}
+  .status-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  label.inline{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:12px}
+  .evidence-list{max-height:150px;overflow:auto;font-size:11.5px}
+  .evidence-list div{padding:2px 0;border-bottom:1px dashed var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <h1>SENTINEL <span>DFIR</span></h1>
+  <span class="sub">Autonomous multi-agent digital forensics &amp; incident response</span>
+  <span class="spacer"></span>
+  <span id="groqBadge" class="badge">Groq: checking…</span>
+  <span id="engineBadge" class="badge">engine: deterministic</span>
+</header>
+
+<div class="layout">
+  <aside>
+    <h2>Investigations</h2>
+    <div class="stack">
+      <input id="newTitle" placeholder="Title (e.g. Workstation compromise)">
+      <textarea id="newDesc" rows="2" placeholder="Description (optional)"></textarea>
+      <input id="newAnalyst" placeholder="Analyst" value="analyst">
+      <button class="primary" id="createBtn">Create investigation</button>
+    </div>
+    <h2>Existing</h2>
+    <div id="invList"><div class="muted small">No investigations yet.</div></div>
+  </aside>
+
+  <main>
+    <div id="noInv" class="empty">Create or select an investigation to begin. Deterministic forensic engines run locally; Groq reasoning is optional and never the detection engine.</div>
+    <div id="workspace" class="hidden">
+      <div class="card">
+        <div class="status-line">
+          <strong id="invTitle"></strong>
+          <span id="invStatus" class="badge"></span>
+          <span id="invId" class="mono muted"></span>
+          <span class="spacer" style="flex:1"></span>
+          <button class="primary" id="startBtn">Start analysis</button>
+          <button class="danger" id="cancelBtn">Cancel</button>
+          <button id="verifyBtn" class="small">Verify evidence integrity</button>
+        </div>
+        <div id="invDesc" class="muted small" style="margin-top:4px"></div>
+      </div>
+
+      <div class="card" id="uploadCard">
+        <h2 style="margin-top:0">Evidence (upload or local paths — originals are preserved read-only)</h2>
+        <div class="row">
+          <input type="file" id="fileInput" multiple>
+          <select id="kindSelect">
+            <option value="">Auto-detect kind</option>
+            <option value="disk">Disk image / ZIP / mount dir</option>
+            <option value="memory">Memory dump (Windows RAW)</option>
+            <option value="network">Network (PCAP / log / Zeek / Suricata / NetFlow)</option>
+            <option value="logs">Logs</option>
+            <option value="other">Other</option>
+          </select>
+          <button class="primary" id="uploadBtn">Upload evidence</button>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <input id="pathInput" placeholder="or local file/folder path (e.g. C:\evidence\host.zip)" style="flex:1;min-width:260px">
+          <button id="pathBtn">Ingest path</button>
+        </div>
+        <div id="evidenceList" class="evidence-list" style="margin-top:8px"></div>
+        <div id="ingestMsg" class="small muted" style="margin-top:4px"></div>
+      </div>
+
+      <h2>Agents</h2>
+      <div class="agents" id="agents">
+        <div class="agent" data-agent="disk_agent"><div class="name">1 · Disk Agent <span class="badge">waiting</span></div><div class="meta">Filesystem, deleted/recent files, persistence, registry, browser artifacts, artifacts → MALWARE_CANDIDATE</div><div class="bar"><i></i></div></div>
+        <div class="agent" data-agent="memory_agent"><div class="name">2 · Memory Agent <span class="badge">waiting</span></div><div class="meta">Volatility 3 pslist/pstree/psscan/cmdline/dlllist/netscan/handles/malfind/filescan</div><div class="bar"><i></i></div></div>
+        <div class="agent" data-agent="network_agent"><div class="name">3 · Network Agent <span class="badge">waiting</span></div><div class="meta">PCAP/PCAPNG, Zeek, Suricata EVE, NetFlow/IPFIX, DNS/proxy/firewall logs, beacons, exfil</div><div class="bar"><i></i></div></div>
+        <div class="agent" data-agent="malware_agent"><div class="name">4 · Malware Agent <span class="badge">idle</span></div><div class="meta">Event-driven subscriber: YARA, capa, pefile, strings, FLOSS, hashes — static only, never executed</div><div class="bar"><i></i></div></div>
+      </div>
+
+      <div id="summaryBox" class="card hidden" style="margin-top:10px"></div>
+
+      <div class="tabs" id="tabs">
+        <button data-tab="findings" class="active">Findings <span class="count" id="cFindings"></span></button>
+        <button data-tab="candidates">Malware candidates <span class="count" id="cCandidates"></span></button>
+        <button data-tab="analyses">Malware analyses <span class="count" id="cAnalyses"></span></button>
+        <button data-tab="correlations">Correlations <span class="count" id="cCorrelations"></span></button>
+        <button data-tab="timeline">Unified timeline <span class="count" id="cTimeline"></span></button>
+        <button data-tab="ai">AI interpretation</button>
+        <button data-tab="report">Report</button>
+        <button data-tab="events">Event log</button>
+      </div>
+
+      <div id="tab-findings" class="tabpane">
+        <div class="row" style="margin-bottom:8px">
+          <select id="fAgent"><option value="">All agents</option><option value="disk_agent">disk_agent</option><option value="memory_agent">memory_agent</option><option value="network_agent">network_agent</option><option value="malware_agent">malware_agent</option></select>
+          <select id="fSev"><option value="">All severities</option><option>high</option><option>medium</option><option>low</option><option>info</option></select>
+          <select id="fClass"><option value="">All classes</option><option value="confirmed_observation">confirmed_observation</option><option value="suspicious_indicator">suspicious_indicator</option><option value="ai_hypothesis">ai_hypothesis</option></select>
+          <input id="fSearch" placeholder="filter text…" style="flex:1;min-width:160px">
+          <span id="fCount" class="muted small"></span>
+        </div>
+        <div id="findingDetail"></div>
+        <div class="card" style="padding:0;overflow:auto;max-height:520px">
+          <table><thead><tr><th>Sev</th><th>Agent</th><th>Type</th><th>Title</th><th>Class</th><th>Conf</th><th>Time (UTC)</th><th>ID</th></tr></thead><tbody id="findingsBody"></tbody></table>
+        </div>
+      </div>
+
+      <div id="tab-candidates" class="tabpane hidden">
+        <div class="card" style="padding:0;overflow:auto;max-height:520px">
+          <table><thead><tr><th>Filename</th><th>Status</th><th>Verdict</th><th>Family</th><th>SHA-256</th><th>Sources</th><th>Finding</th></tr></thead><tbody id="candBody"></tbody></table>
+        </div>
+      </div>
+
+      <div id="tab-analyses" class="tabpane hidden">
+        <div id="analysisDetail"></div>
+        <div class="card" style="padding:0;overflow:auto;max-height:460px">
+          <table><thead><tr><th>Filename</th><th>Verdict</th><th>Score</th><th>Family</th><th>SHA-256</th><th>YARA / capa / FLOSS</th></tr></thead><tbody id="anaBody"></tbody></table>
+        </div>
+      </div>
+
+      <div id="tab-correlations" class="tabpane hidden">
+        <p class="muted small">Deterministic cross-agent matches only (hashes, IPs, domains, paths, registry keys, mutexes, filenames, PIDs, emails). No inferred causality.</p>
+        <div class="card" style="padding:0;overflow:auto;max-height:520px">
+          <table><thead><tr><th>ID</th><th>Type</th><th>Key</th><th>Conf</th><th>Agents</th><th>Findings</th><th>Description</th></tr></thead><tbody id="corrBody"></tbody></table>
+        </div>
+      </div>
+
+      <div id="tab-timeline" class="tabpane hidden">
+        <div class="row" style="margin-bottom:8px"><label class="inline"><input type="checkbox" id="tlHideMissing"> hide entries with missing timestamp</label><label class="inline"><input type="checkbox" id="tlOnlyCorr"> correlations only</label></div>
+        <div class="card" style="padding:0;overflow:auto;max-height:540px">
+          <table><thead><tr><th>Timestamp (UTC)</th><th>Time status</th><th>Agent</th><th>Sev</th><th>Event</th><th>Finding</th><th>Evidence</th></tr></thead><tbody id="tlBody"></tbody></table>
+        </div>
+      </div>
+
+      <div id="tab-ai" class="tabpane hidden">
+        <div class="card">
+          <div class="ai-note">AI-generated interpretation (Groq) — not a detection source. Every AI statement is validated against existing finding IDs; hypotheses are clearly labelled. Deterministic results do not depend on Groq.</div>
+          <div class="row"><button id="aiRunBtn" class="small">Run / refresh AI interpretation</button><span id="aiStatus" class="badge"></span></div>
+          <div id="aiContent" style="margin-top:8px"></div>
+        </div>
+      </div>
+
+      <div id="tab-report" class="tabpane hidden">
+        <div class="card">
+          <p class="muted small">15-section investigation report. Generated automatically when the investigation completes; you can regenerate on demand.</p>
+          <div class="row">
+            <button class="primary" id="reportGenBtn">Generate report</button>
+            <a id="dlJson" href="#"><button>Download JSON</button></a>
+            <a id="dlHtml" href="#"><button>Download HTML</button></a>
+            <a id="dlPdf" href="#"><button>Download PDF</button></a>
+            <a id="viewHtml" href="#" target="_blank"><button>Open HTML report</button></a>
+          </div>
+          <div id="reportMsg" class="small muted" style="margin-top:8px"></div>
+        </div>
+      </div>
+
+      <div id="tab-events" class="tabpane hidden">
+        <h2>Live event stream (SSE)</h2>
+        <div class="feed" id="feed"></div>
+        <div id="feedStatus" class="small muted" style="margin-top:4px"></div>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+"use strict";
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const short = (s, n=16) => { s = String(s ?? ""); return s.length > n ? s.slice(0, n) + "…" : s; };
+const fmtTime = (t) => t ? String(t).replace("T", " ").replace(/\.\d+/, "").replace(/\+00:00$/, " UTC") : "—";
+let state = { inv: null, tab: "findings", es: null, feed: [], poll: null, detailFindings: [], analyses: [], candidates: [] };
+
+function toast(msg, ms=3500){ const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(t._tm); t._tm = setTimeout(()=>t.style.display="none", ms); }
+async function api(path, opts={}){
+  const r = await fetch(path, opts);
+  let data = null;
+  try { data = await r.json(); } catch(e) {}
+  if (!r.ok) { throw new Error((data && (data.detail || data.error)) || ("HTTP " + r.status)); }
+  return data;
+}
+function badgeClass(status){
+  if (["completed"].includes(status)) return "ok";
+  if (["running","retrying"].includes(status)) return "run";
+  if (["failed"].includes(status)) return "bad";
+  if (["cancelled"].includes(status)) return "warn";
+  return "";
+}
+
+/* ---------------- health & investigations ---------------- */
+async function loadHealth(){
+  try {
+    const h = await api("/api/health");
+    const g = $("#groqBadge");
+    g.textContent = h.groq_configured ? "Groq: configured (" + h.settings.groq_model + ")" : "Groq: not configured";
+    g.className = "badge " + (h.groq_configured ? "ok" : "");
+    const tools = h.tools || [];
+    const avail = tools.filter(t => t.available).length;
+    const eb = $("#engineBadge");
+    eb.textContent = "tools available: " + avail + "/" + tools.length;
+    eb.title = tools.map(t => (t.name||"") + ": " + (t.available ? "available" : "unavailable") + (t.note ? " — " + t.note : "")).join("\n");
+  } catch(e){ $("#groqBadge").textContent = "backend unreachable"; }
+}
+async function loadInvestigations(){
+  try {
+    const d = await api("/api/investigations");
+    const box = $("#invList");
+    if (!d.investigations.length) { box.innerHTML = '<div class="muted small">No investigations yet.</div>'; return; }
+    box.innerHTML = d.investigations.slice().reverse().map(inv => `
+      <div class="inv-item ${state.inv && state.inv.investigation_id === inv.investigation_id ? "active" : ""}" data-id="${esc(inv.investigation_id)}">
+        <div class="t">${esc(inv.title)}</div>
+        <div class="m"><span class="badge ${badgeClass(inv.status)}">${esc(inv.status)}</span> · ${esc(inv.investigation_id)}</div>
+        <div class="m">${inv.counts ? `${inv.counts.findings} findings · ${inv.counts.candidates} candidates · ${inv.counts.evidence} evidence` : ""}</div>
+      </div>`).join("");
+    $$(".inv-item", box).forEach(el => el.onclick = () => selectInvestigation(el.dataset.id));
+  } catch(e){ toast("Could not load investigations: " + e.message); }
+}
+$("#createBtn").onclick = async () => {
+  const title = $("#newTitle").value.trim() || "Untitled investigation";
+  try {
+    const inv = await api("/api/investigations", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({title, description: $("#newDesc").value.trim(), analyst: $("#newAnalyst").value.trim() || "analyst"})});
+    $("#newTitle").value = ""; $("#newDesc").value = "";
+    await loadInvestigations(); selectInvestigation(inv.investigation_id);
+  } catch(e){ toast("Create failed: " + e.message); }
+};
+
+/* ---------------- selection / status ---------------- */
+function closeStream(){ if (state.es) { state.es.close(); state.es = null; } if (state.poll) { clearInterval(state.poll); state.poll = null; } }
+async function selectInvestigation(id){
+  closeStream();
+  state.inv = { investigation_id: id };
+  state.feed = [];
+  $("#feed").innerHTML = "";
+  $("#noInv").classList.add("hidden"); $("#workspace").classList.remove("hidden");
+  $("#findingDetail").innerHTML = ""; $("#analysisDetail").innerHTML = "";
+  loadInvestigations();
+  await refreshStatus(true);
+  connectStream();
+  state.poll = setInterval(() => refreshStatus(false), 4000);
+}
+
+async function refreshStatus(full){
+  if (!state.inv) return;
+  let st;
+  try { st = await api("/api/investigations/" + state.inv.investigation_id + "/status"); }
+  catch(e){ return; }
+  state.inv = st.investigation; state.status = st;
+  const inv = st.investigation;
+  $("#invTitle").textContent = inv.title;
+  $("#invDesc").textContent = (inv.description ? inv.description + " — " : "") + "analyst: " + (inv.analyst || "—") + " · created " + fmtTime(inv.created_at);
+  const sb = $("#invStatus"); sb.textContent = inv.status; sb.className = "badge " + badgeClass(inv.status);
+  $("#invId").textContent = inv.investigation_id;
+  const editable = inv.status === "created";
+  $("#startBtn").disabled = !editable || st.is_active;
+  $("#cancelBtn").disabled = !(inv.status === "running" || inv.status === "recovering" || inv.status === "created");
+  $("#uploadCard").classList.toggle("hidden", !editable);
+  // agents
+  const agents = st.agents || {};
+  $$(".agent").forEach(el => {
+    const aid = el.dataset.agent; const a = agents[aid] || {};
+    const b = $(".badge", el); const stt = a.status || "waiting";
+    b.textContent = stt; b.className = "badge " + badgeClass(stt);
+    const meta = $(".meta", el);
+    let text = "";
+    if (aid === "malware_agent") {
+      text = `event-driven · candidates ${a.candidates||0} · analyzed ${a.analyzed||0} · failed ${a.failed||0} · running ${a.running||0} · queued ${a.pending||0} · max concurrency ${a.concurrency_limit||"?"}`;
+      if (a.duration_seconds != null) text += ` · active ${a.duration_seconds}s`;
+    } else {
+      const p = (st.progress || {})[aid];
+      const dur = (a.started_at && a.finished_at) ? ((new Date(a.finished_at) - new Date(a.started_at))/1000).toFixed(1) + "s" : (a.started_at ? "running…" : "");
+      text = (a.error ? "error: " + short(a.error, 80) : (p ? (p.message || p.stage || "") : (a.task_id ? ("task " + a.task_id) : "not started"))) + (dur ? " · " + dur : "");
+    }
+    meta.textContent = text;
+    const pct = (aid === "malware_agent") ? (a.candidates ? Math.round(100*(a.analyzed + a.failed)/a.candidates) : (stt === "completed" ? 100 : 0)) : (((st.progress || {})[aid] || {}).percent || (stt === "completed" ? 100 : 0));
+    $(".bar > i", el).style.width = Math.max(0, Math.min(100, pct)) + "%";
+  });
+  renderSummary(st);
+  if (full || !state.loadedOnce) { await loadAllData(); state.loadedOnce = true; }
+  if (state.tab !== "events" && !full) { refreshCountsOnly(); }
+  if (st.is_active) setTimeout(()=>{}, 0);
+  // auto-refresh lists while running
+  if (st.is_active && !state._autoReload) {
+    state._autoReload = setInterval(async () => { if (!state.inv) return; await loadAllData(); }, 3500);
+  } else if (!st.is_active && state._autoReload) { clearInterval(state._autoReload); state._autoReload = null; await loadAllData(); }
+}
+
+function renderSummary(st){
+  const s = st.summary || {};
+  const box = $("#summaryBox");
+  if (!s || !s.agent_status) { box.classList.add("hidden"); return; }
+  box.classList.remove("hidden");
+  const c = s.counts || {};
+  const t = s.timing || {};
+  const ov = t.malware_overlap || {};
+  const lim = (s.limitations || []).slice(0, 8);
+  box.innerHTML = `
+    <div class="row"><strong>${s.status === "completed" ? "✓" : "◆"} ${esc((s.status || "").toUpperCase())}</strong>
+      <span class="badge">${c.findings || 0} findings</span><span class="badge">${c.candidates || 0} candidates</span>
+      <span class="badge">${c.correlations || 0} correlations</span><span class="badge">${c.events || 0} events</span>
+      <span class="badge ${s.ai_status === "completed" ? "ai" : ""}">AI: ${esc(s.ai_status || "n/a")}</span>
+      ${ov.malware_started_before_all_primaries_finished ? '<span class="badge ok">Malware Agent started before primary agents finished</span>' : ""}
+      ${s.report_error ? '<span class="badge bad">report error: ' + esc(short(s.report_error, 80)) + '</span>' : ""}
+    </div>
+    <div class="row small muted" style="margin-top:6px">
+      ${s.timing ? `total ${t.total_duration_seconds}s · disk ${t.agent_durations_seconds?.disk_agent ?? "—"}s · memory ${t.agent_durations_seconds?.memory_agent ?? "—"}s · network ${t.agent_durations_seconds?.network_agent ?? "—"}s · malware ${t.malware_duration_seconds ?? "—"}s` : ""}
+      ${s.failures && s.failures.length ? ` · <span style="color:#fca5a5">failures: ${esc(s.failures.map(f => f.agent_id).join(", "))}</span>` : ""}
+    </div>
+    ${lim.length ? `<div class="small muted" style="margin-top:6px">Limitations / notes: ${lim.map(x => esc(short(x, 160))).join(" · ")}</div>` : ""}
+  `;
+}
+
+/* ---------------- data tabs ---------------- */
+async function loadAllData(){
+  if (!state.inv) return;
+  const id = state.inv.investigation_id;
+  const safe = async (p, fb) => { try { return await api(p); } catch(e){ return fb; } };
+  const [ev, fnd, cand, ana, corr, tl] = await Promise.all([
+    safe(`/api/investigations/${id}/evidence`, {evidence:[]}),
+    safe(`/api/investigations/${id}/findings?limit=5000`, {findings:[]}),
+    safe(`/api/investigations/${id}/candidates`, {candidates:[]}),
+    safe(`/api/investigations/${id}/analyses`, {analyses:[]}),
+    safe(`/api/investigations/${id}/correlations`, {correlations:[]}),
+    safe(`/api/investigations/${id}/timeline`, {timeline:[]}),
+  ]);
+  renderEvidence(ev.evidence || []);
+  state.detailFindings = fnd.findings || []; renderFindings();
+  state.candidates = cand.candidates || []; state.analyses = ana.analyses || [];
+  renderCandidates(); renderAnalyses(); renderCorrelations(corr.correlations || []); renderTimeline(tl.timeline || []);
+  if (state.tab === "report") loadReportInfo();
+  if (state.tab === "ai") loadAi();
+}
+async function refreshCountsOnly(){ try { await loadAllData(); } catch(e){} }
+
+function renderEvidence(list){
+  $("#evidenceList").innerHTML = list.length ? list.map(e => `<div><span class="badge">${esc(e.kind)}</span> <strong>${esc(short(e.original_filename, 60))}</strong> <span class="muted">${e.evidence_id} · ${(e.size_bytes||0).toLocaleString()} B · sha256 ${esc(short(e.sha256, 16))}${e.parent_evidence_id ? " · extracted from " + esc(e.parent_evidence_id) : ""}</span></div>`).join("") : '<div class="muted">No evidence yet.</div>';
+}
+
+function renderFindings(){
+  const ag = $("#fAgent").value, sev = $("#fSev").value, cls = $("#fClass").value, q = ($("#fSearch").value || "").toLowerCase();
+  const rows = state.detailFindings.filter(f => (!ag || f.agent_id === ag) && (!sev || f.severity === sev) && (!cls || f.classification === cls) &&
+    (!q || (String(f.title||"") + " " + String(f.description||"") + " " + String(f.file_path||"") + " " + String(f.artifact_type||"") + " " + JSON.stringify(f.iocs||[])).toLowerCase().includes(q)));
+  $("#cFindings").textContent = state.detailFindings.length; $("#fCount").textContent = rows.length + " shown";
+  $("#findingsBody").innerHTML = rows.map(f => `<tr class="clickable" data-fid="${esc(f.finding_id)}">
+      <td><span class="sev ${esc(f.severity)}">${esc(f.severity)}</span></td>
+      <td>${esc(f.agent_id.replace("_agent",""))}</td>
+      <td class="small">${esc(f.artifact_type)}</td>
+      <td>${esc(f.title)}</td>
+      <td class="small muted">${esc(f.classification)}</td>
+      <td class="small">${esc(f.confidence)}</td>
+      <td class="small mono">${esc(fmtTime(f.timestamp))}</td>
+      <td class="mono small">${esc(f.finding_id)}</td></tr>`).join("") || '<tr><td colspan="8" class="muted" style="padding:16px">No findings match the current filter.</td></tr>';
+  $$("#findingsBody tr.clickable").forEach(tr => tr.onclick = () => showFinding(tr.dataset.fid));
+}
+function showFinding(fid){
+  const f = state.detailFindings.find(x => x.finding_id === fid); if (!f) return;
+  const kv = [["Finding ID", f.finding_id], ["Agent", f.agent_id], ["Type", f.artifact_type], ["Severity / confidence", f.severity + " / " + f.confidence], ["Classification", f.classification], ["Timestamp (UTC)", f.timestamp || "missing"], ["File path", f.file_path || "—"], ["SHA-256", f.sha256 || "—"], ["Tool / method", (f.tool || "—") + " / " + (f.method || "—")], ["Evidence ref", f.evidence_id || "—"], ["Candidate", f.candidate_id || "—"], ["MITRE ATT&CK", (f.mitre || []).join(", ") || "—"]];
+  $("#findingDetail").innerHTML = `<div class="detail"><div class="row" style="justify-content:space-between"><strong>${esc(f.title)}</strong><button class="small" onclick="document.getElementById('findingDetail').innerHTML=''">close</button></div>
+    <p class="small" style="margin:6px 0">${esc(f.description || "")}</p>
+    <div class="kv">${kv.map(([k,v]) => `<div class="k">${esc(k)}</div><div class="mono">${esc(v)}</div>`).join("")}</div>
+    ${(f.iocs||[]).length ? `<div class="small muted" style="margin-top:6px">IOCs</div><div class="mono small">${esc(f.iocs.map(i => (i.type||"") + ":" + (i.value||"")).join(", "))}</div>` : ""}
+    <pre>${esc(JSON.stringify({supporting_evidence: f.supporting_evidence, observables: f.observables}, null, 1))}</pre></div>`;
+}
+["fAgent","fSev","fClass"].forEach(id => $("#"+id).onchange = renderFindings);
+$("#fSearch").oninput = renderFindings;
+window.showFinding = showFinding;
+
+function renderCandidates(){
+  const cs = state.candidates || [];
+  $("#cCandidates").textContent = cs.length;
+  $("#candBody").innerHTML = cs.map(c => {
+    const v = c.verdict || {}; 
+    return `<tr><td><strong>${esc(c.filename)}</strong><div class="muted small">${c.size_bytes ?? "?"} B</div></td>
+      <td><span class="badge ${badgeClass(c.status)}">${esc(c.status)}</span></td>
+      <td>${v.label ? `<span class="sev ${verdictSev(v.label)}">${esc(v.label)}</span> <span class="small muted">${esc(v.score ?? "")}</span>` : '<span class="muted small">—</span>'}</td>
+      <td>${esc(c.family || "—")}</td>
+      <td class="mono">${esc(c.sha256)}</td>
+      <td class="small">${esc((c.sources || c.source_agents || []).join(", "))}</td>
+      <td class="mono small">${esc(c.finding_id || "")}</td></tr>`;
+  }).join("") || '<tr><td colspan="7" class="muted" style="padding:16px">No malware candidates published yet.</td></tr>';
+}
+function verdictSev(l){ return (l === "malicious_test_artifact" || l === "malicious_indicators") ? "high" : (l === "suspicious" ? "medium" : (l === "low_suspicion" ? "low" : "info")); }
+
+function renderAnalyses(){
+  const as = state.analyses || [];
+  $("#cAnalyses").textContent = as.length;
+  $("#anaBody").innerHTML = as.map(a => {
+    const r = a.report || {}; const v = r.verdict || {};
+    return `<tr class="clickable" data-sha="${esc(a.sha256)}">
+      <td>${esc(r.filename || a.filename || short(a.sha256, 12))}</td>
+      <td><span class="sev ${verdictSev(v.label)}">${esc(v.label || "—")}</span></td><td class="small">${esc(v.score ?? "—")}</td>
+      <td>${esc(r.family || "—")}</td><td class="mono">${esc(short(a.sha256, 24))}</td>
+      <td class="small">YARA ${r.yara?.matches?.length || 0} · capa ${r.capa?.capabilities?.length || 0} · FLOSS ${r.floss?.strings?.length || r.floss?.available ? (r.floss?.strings?.length || 0) : "n/a"}</td></tr>`;
+  }).join("") || '<tr><td colspan="6" class="muted" style="padding:16px">No malware analyses yet.</td></tr>';
+  $$("#anaBody tr.clickable").forEach(tr => tr.onclick = () => showAnalysis(tr.dataset.sha));
+}
+function showAnalysis(sha){
+  const a = (state.analyses || []).find(x => x.sha256 === sha); if (!a) return;
+  const r = a.report || {};
+  $("#analysisDetail").innerHTML = `<div class="detail"><div class="row" style="justify-content:space-between"><strong>Static analysis — ${esc(r.filename || "")}</strong><button class="small" onclick="document.getElementById('analysisDetail').innerHTML=''">close</button></div>
+    <div class="kv" style="margin-top:6px">${[["SHA-256", r.hashes?.sha256 || a.sha256], ["SHA-1", r.hashes?.sha1 || ""], ["MD5", r.hashes?.md5 || ""], ["Size", (r.file_size ?? "") + " B"], ["File type", r.file_type || ""], ["Verdict", (r.verdict?.label || "") + " (" + (r.verdict?.score ?? "") + ")"], ["Family (evidence-based only)", r.family || "not attributed"], ["Analysis ID", a.analysis_id], ["Dedupe reused", String(!!a.dedupe_reused)], ["Dynamic analysis", "disabled (static only; sample never executed)"]].map(([k,v]) => `<div class="k">${esc(k)}</div><div class="mono">${esc(v)}</div>`).join("")}</div>
+    <div class="small muted" style="margin-top:8px">YARA matches: ${esc((r.yara?.matches || []).map(m => m.rule + (m.family ? " [" + m.family + "]" : "")).join(", ") || "none")}</div>
+    <div class="small muted">capa capabilities: ${esc((r.capa?.capabilities || []).slice(0, 20).map(c => (c.name || c).toString()).join(", ") || "none reported")}</div>
+    <pre>${esc(JSON.stringify({pe: r.pe ? {machine: r.pe.machine, subsystem: r.pe.subsystem, compile_time: r.pe.compile_time, sections: (r.pe.sections||[]).map(s => ({name:s.name, entropy:s.entropy, raw_size:s.raw_size})) , anomalies: r.pe.anomalies} : null, capabilities: r.capabilities, mitre: r.mitre, iocs: r.iocs, strings_summary: r.strings_summary, tool_limitations: r.tool_limitations}, null, 1))}</pre></div>`;
+}
+
+function renderCorrelations(cs){
+  $("#cCorrelations").textContent = cs.length;
+  $("#corrBody").innerHTML = cs.map(c => `<tr>
+    <td class="mono small">${esc(c.correlation_id)}</td><td class="small">${esc(c.kind || c.match_type || "")}</td>
+    <td class="mono small">${esc(short(c.normalized_key || c.key || "", 46))}</td><td><span class="badge ${c.confidence === "high" ? "ok" : ""}">${esc(c.confidence || "")}</span></td>
+    <td class="small">${esc((c.agents || c.agent_ids || []).join(", "))}</td><td class="mono small">${esc((c.finding_ids || []).slice(0,6).join(", "))}${(c.finding_ids||[]).length > 6 ? " +" + ((c.finding_ids||[]).length-6) : ""}</td>
+    <td class="small">${esc(c.description || "")}</td></tr>`).join("") || '<tr><td colspan="7" class="muted" style="padding:16px">No cross-agent correlations yet.</td></tr>';
+}
+
+function renderTimeline(tl){
+  const hideMissing = $("#tlHideMissing").checked, onlyCorr = $("#tlOnlyCorr").checked;
+  let rows = tl;
+  if (hideMissing) rows = rows.filter(e => e.timestamp_status !== "missing" && e.timestamp);
+  if (onlyCorr) rows = rows.filter(e => e.is_correlation || e.kind === "correlation" || e.artifact_type === "correlation");
+  $("#cTimeline").textContent = tl.length;
+  $("#tlBody").innerHTML = rows.map(e => `<tr>
+    <td class="mono small">${esc(e.timestamp ? fmtTime(e.timestamp) : "missing")}${e.timestamp_note ? `<div class="muted">${esc(e.timestamp_note)}</div>` : ""}</td>
+    <td><span class="badge ${e.timestamp_status === "exact" ? "ok" : (e.timestamp_status === "uncertain" ? "warn" : "")}">${esc(e.timestamp_status || "missing")}</span></td>
+    <td class="small">${esc(e.agent_id || "correlation")}</td>
+    <td>${e.severity ? `<span class="sev ${esc(e.severity)}">${esc(e.severity)}</span>` : ""}</td>
+    <td class="small">${esc(e.title || e.event || "")}</td>
+    <td class="mono small">${esc(e.finding_id || e.ref_id || e.correlation_id || "")}</td>
+    <td class="mono small">${esc(e.evidence_id || "")}</td></tr>`).join("") || '<tr><td colspan="7" class="muted" style="padding:16px">No timeline entries yet.</td></tr>';
+}
+$("#tlHideMissing").onchange = () => reloadTimeline();
+$("#tlOnlyCorr").onchange = () => reloadTimeline();
+async function reloadTimeline(){ if (!state.inv) return; try { const d = await api(`/api/investigations/${state.inv.investigation_id}/timeline`); renderTimeline(d.timeline || []); } catch(e){} }
+
+/* ---------------- AI tab ---------------- */
+async function loadAi(){
+  if (!state.inv) return;
+  try {
+    const d = await api(`/api/investigations/${state.inv.investigation_id}/ai-analysis`);
+    const rec = d.ai_analysis; const st = $("#aiStatus");
+    if (!rec) { st.textContent = "not run"; st.className = "badge"; $("#aiContent").innerHTML = '<p class="muted small">No AI interpretation stored. ' + (d.groq_configured ? "Click the button to run it." : "GROQ_API_KEY is not configured; deterministic results remain complete.") + '</p>'; return; }
+    st.textContent = rec.status; st.className = "badge " + (rec.status === "completed" ? "ai" : (rec.status === "failed" ? "bad" : ""));
+    const out = rec.output || {};
+    $("#aiContent").innerHTML = rec.status !== "completed" ? `<p class="muted small">Status: ${esc(rec.status)}${rec.error ? " — " + esc(rec.error) : ""}. Deterministic results are unaffected.</p>` :
+      `<p class="small">${esc(out.executive_summary || "")}</p>
+       ${(out.behavior_interpretation || []).map(b => `<div class="card"><strong>${esc(b.title || "Interpretation")}</strong><div class="small">${esc(b.interpretation || "")}</div><div class="small muted">Finding refs: ${esc((b.finding_refs || []).join(", "))} · confidence: ${esc(b.confidence || "")}</div></div>`).join("")}
+       ${(out.correlations || []).length ? `<h2>Correlation hypotheses</h2>` + out.correlations.map(c => `<div class="small">• ${esc(c.interpretation || c.description || "")} <span class="muted">[${esc((c.finding_refs||[]).join(", "))}]</span></div>`).join("") : ""}
+       ${(out.mitre_techniques || []).length ? `<h2>MITRE ATT&CK (AI-proposed, evidence-cited)</h2>` + out.mitre_techniques.map(m => `<div class="small">• ${esc(m.technique_id || "")} ${esc(m.name || "")} — ${esc(m.rationale || "")} <span class="muted">[${esc((m.finding_refs||[]).join(", "))}]</span></div>`).join("") : ""}
+       ${(out.next_steps || []).length ? `<h2>Recommended next steps</h2>` + out.next_steps.map(s => `<div class="small">• ${esc(s.action || s)} <span class="muted">${esc((s.finding_refs||[]).join(", "))}</span></div>`).join("") : ""}
+       ${(out.hypotheses || []).length ? `<h2>Hypotheses (unverified)</h2>` + out.hypotheses.map(h => `<div class="small">• ${esc(h.statement || h)} <span class="muted">[${esc((h.finding_refs||[]).join(", "))}]</span></div>`).join("") : ""}
+       <div class="small muted" style="margin-top:8px">Model: ${esc(rec.model || "")} · cached: ${esc(String(!!rec.cached))} · generated ${esc(fmtTime(rec.created_at))} · only cited findings retained.</div>`;
+  } catch(e){ $("#aiContent").innerHTML = '<p class="muted small">' + esc(e.message) + '</p>'; }
+}
+$("#aiRunBtn").onclick = async () => {
+  if (!state.inv) return;
+  $("#aiRunBtn").disabled = true; $("#aiStatus").textContent = "running…"; $("#aiStatus").className = "badge run";
+  try { await api(`/api/investigations/${state.inv.investigation_id}/ai-analysis`, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({})}); }
+  catch(e){ toast("AI request failed: " + e.message); }
+  await loadAi(); $("#aiRunBtn").disabled = false;
+};
+
+/* ---------------- report tab ---------------- */
+function loadReportInfo(){
+  if (!state.inv) return;
+  const id = state.inv.investigation_id;
+  $("#dlJson").href = `/api/investigations/${id}/report/download/json`;
+  $("#dlHtml").href = `/api/investigations/${id}/report/download/html`;
+  $("#dlPdf").href = `/api/investigations/${id}/report/download/pdf`;
+  $("#viewHtml").href = `/api/investigations/${id}/report/download/html`;
+  const rep = (state.status && state.status.summary && state.status.summary.report) || null;
+  if (rep && rep.paths && Object.keys(rep.paths).length) {
+    $("#reportMsg").textContent = "Files on server: " + Object.entries(rep.paths).map(([k,p]) => k.toUpperCase() + " (" + (rep.sizes?.[k] || "?") + " B)").join(" · ");
+  } else { $("#reportMsg").textContent = "No report files recorded yet — generate or start the investigation."; }
+}
+$("#reportGenBtn").onclick = async () => {
+  if (!state.inv) return;
+  $("#reportGenBtn").disabled = true; $("#reportMsg").textContent = "building report…";
+  try { const d = await api(`/api/investigations/${state.inv.investigation_id}/report/generate`, {method:"POST"}); $("#reportMsg").textContent = "Generated " + Object.keys(d.report.paths || {}).map(k => k.toUpperCase() + " " + (d.report.sizes?.[k] || "?") + " B").join(" · ") + " — " + (d.sections || []).length + " sections"; }
+  catch(e){ $("#reportMsg").textContent = "Report generation failed: " + e.message; }
+  $("#reportGenBtn").disabled = false;
+};
+
+/* ---------------- events tab & SSE ---------------- */
+function pushFeed(ev){
+  state.feed.push(ev); if (state.feed.length > 1500) state.feed.splice(0, state.feed.length - 1500);
+  const feed = $("#feed");
+  const p = ev.payload || {};
+  let extra = "";
+  if (ev.event_type === "AGENT_PROGRESS") extra = `${p.agent_id || ev.agent_id} ${p.stage || ""} ${p.percent != null ? p.percent + "%" : ""} — ${short(p.message, 110)}`;
+  else if (ev.event_type === "FINDING_DISCOVERED") extra = `${p.agent_id || ev.agent_id} [${p.severity || ""}] ${p.artifact_type || ""} ${short(p.title, 110)}`;
+  else if (ev.event_type === "MALWARE_CANDIDATE") extra = `${p.filename || ""} (${short(p.sha256, 16)}) sources=${(p.source_agents || []).join(",")} candidate=${p.candidate_id || ""}`;
+  else if (ev.event_type === "MALWARE_ANALYSIS_STARTED") extra = `${p.filename || ""} candidate=${p.candidate_id || ""}`;
+  else if (ev.event_type === "MALWARE_ANALYSIS_COMPLETED") extra = `${p.filename || ""} verdict=${p.verdict || (p.verdict_label || "")} score=${p.score ?? ""} family=${p.family || "—"}`;
+  else if (ev.event_type === "AGENT_STARTED" || ev.event_type === "AGENT_COMPLETED" || ev.event_type === "AGENT_FAILED") extra = `${p.agent_id || ev.agent_id} ${p.status || ""} ${p.error ? short(p.error, 100) : ""} ${p.duration_seconds != null ? "(" + p.duration_seconds + "s)" : ""}`;
+  else if (ev.event_type === "INVESTIGATION_COMPLETED") extra = `status=${p.status} counts=${JSON.stringify(p.counts || {})}`;
+  else if (ev.event_type === "CORRELATION_UPDATED") extra = `total=${p.total ?? p.correlations ?? ""} reason=${p.reason || ""}`;
+  else extra = short(JSON.stringify(p), 120);
+  feed.insertAdjacentHTML("beforeend", `<div class="ev-${esc(ev.event_type)}">#${ev.seq} ${esc(fmtTime(ev.timestamp))} ${esc(ev.event_type)} ${esc(extra)}</div>`);
+  if (state.feed.length % 25 === 0 || ev.event_type === "AGENT_COMPLETED" || ev.event_type === "INVESTIGATION_COMPLETED") { refreshStatus(false); loadInvestigations(); }
+}
+function connectStream(){
+  if (!state.inv) return;
+  const id = state.inv.investigation_id;
+  closeStream();
+  const es = new EventSource(`/api/investigations/${id}/stream`);
+  state.es = es;
+  $("#feedStatus").textContent = "connecting…";
+  es.onopen = () => { $("#feedStatus").textContent = "connected — live events"; };
+  es.onerror = () => { $("#feedStatus").textContent = "connection lost — retrying…"; };
+  const types = ["INVESTIGATION_STARTED","AGENT_STARTED","AGENT_PROGRESS","FINDING_DISCOVERED","MALWARE_CANDIDATE","MALWARE_ANALYSIS_STARTED","MALWARE_ANALYSIS_COMPLETED","AGENT_COMPLETED","AGENT_FAILED","CORRELATION_UPDATED","INVESTIGATION_COMPLETED"];
+  types.forEach(t => es.addEventListener(t, e => { try { pushFeed(JSON.parse(e.data)); } catch(_){} }));
+  state.poll = setInterval(() => refreshStatus(false), 4000);
+  state._autoReload = setInterval(async () => { if (state.inv) await loadAllData(); }, 3500);
+}
+
+/* ---------------- evidence & actions ---------------- */
+$("#uploadBtn").onclick = async () => {
+  if (!state.inv) return;
+  const files = $("#fileInput").files; if (!files || !files.length) { toast("Choose one or more files first"); return; }
+  const id = state.inv.investigation_id; const kind = $("#kindSelect").value;
+  $("#ingestMsg").textContent = "uploading…";
+  for (const f of files) {
+    const fd = new FormData(); fd.append("file", f); if (kind) fd.append("kind", kind);
+    try { const r = await api(`/api/investigations/${id}/evidence`, {method:"POST", body: fd}); $("#ingestMsg").textContent = `ingested ${f.name} → ${r.evidence.evidence_id} (sha256 ${short(r.evidence.sha256, 16)})${r.deduplicated ? " [duplicate]" : ""}`; }
+    catch(e){ toast("Upload failed: " + e.message); $("#ingestMsg").textContent = "upload failed: " + e.message; }
+  }
+  $("#fileInput").value = "";
+  await loadAllData(); refreshStatus(false);
+};
+$("#pathBtn").onclick = async () => {
+  if (!state.inv) return;
+  const p = $("#pathInput").value.trim(); if (!p) return;
+  try { const r = await api(`/api/investigations/${state.inv.investigation_id}/evidence/path`, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({path:p, kind: $("#kindSelect").value || null})}); $("#ingestMsg").textContent = `ingested path → ${r.evidence.evidence_id} (${r.evidence.kind})`; $("#pathInput").value = ""; await loadAllData(); }
+  catch(e){ toast("Ingest failed: " + e.message); }
+};
+$("#startBtn").onclick = async () => {
+  if (!state.inv) return;
+  try { await api(`/api/investigations/${state.inv.investigation_id}/start`, {method:"POST"}); toast("Investigation started — Disk, Memory and Network agents launched in parallel; Malware Agent is event-driven."); await refreshStatus(true); await loadInvestigations(); }
+  catch(e){ toast("Start failed: " + e.message); }
+};
+$("#cancelBtn").onclick = async () => {
+  if (!state.inv || !confirm("Cancel this investigation? Partial results remain available.")) return;
+  try { await api(`/api/investigations/${state.inv.investigation_id}/cancel`, {method:"POST"}); await refreshStatus(true); await loadInvestigations(); }
+  catch(e){ toast("Cancel failed: " + e.message); }
+};
+$("#verifyBtn").onclick = async () => {
+  if (!state.inv) return;
+  try { const r = await api(`/api/investigations/${state.inv.investigation_id}/evidence/verify`, {method:"POST"}); toast(r.all_ok ? `Evidence integrity OK (${r.results.length} files verified)` : "INTEGRITY MISMATCH detected — see response", 5000); if (!r.all_ok) console.warn(r.results.filter(x => !x.ok)); }
+  catch(e){ toast("Verify failed: " + e.message); }
+};
+
+/* ---------------- tabs ---------------- */
+$$("#tabs button").forEach(b => b.onclick = () => {
+  state.tab = b.dataset.tab;
+  $$("#tabs button").forEach(x => x.classList.toggle("active", x === b));
+  $$(".tabpane").forEach(p => p.classList.toggle("hidden", p.id !== "tab-" + state.tab));
+  if (state.tab === "ai") loadAi();
+  if (state.tab === "report") loadReportInfo();
+  if (state.tab === "events") { const f = $("#feed"); f.scrollTop = f.scrollHeight; }
+});
+
+/* ---------------- boot ---------------- */
+loadHealth(); loadInvestigations();
+setInterval(loadHealth, 30000);
+</script>
+</body>
+</html>
